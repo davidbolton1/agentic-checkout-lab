@@ -164,3 +164,23 @@ test('a guest and a signed-in shopper both need a separate approval for another 
     assert.equal(run.log.filter((m) => m.name === 'Second purchase approved').length, 0);
   }
 });
+
+test('one approved purchase produces one order across all 1,170 timing lab combinations', () => {
+  for (const fault of ['none', 'duplicate', 'stale', 'read', 'submit']) {
+    for (const member of [false, true]) {
+      for (let back = 0; back <= 8; back++) {
+        for (let bank = 0; bank <= 12; bank++) {
+          const settings = { fault, member, back, bank };
+          const run = new Run(settings);
+          settle(run);
+          // Show the exact slider values and fault on a failing run.
+          const context = JSON.stringify(settings);
+          assert.equal(run.orders.length, 1, context);
+          assert.equal(run.keys.size, 1, context);
+          assert.equal(status(run), 'completed', context);
+          assert.equal(run.agent.get(ID).order.id, run.orders[0].order, context);
+        }
+      }
+    }
+  }
+});

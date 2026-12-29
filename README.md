@@ -64,7 +64,9 @@ python3 -m http.server 8080 --directory dist
 
 Open [localhost:8080](http://localhost:8080/). To run the tests with Node.js 22 or later, run `node --test`. There’s nothing to install.
 
-[checkout.js](dist/checkout.js) runs the clock, the bank updates and the two views of each checkout. [app.js](dist/app.js) drives the walkthrough and the controls. The [tests](test/checkout.test.js) cover every combination of the two sliders, including a tie. If you find another way to get two orders, send me the timing and the last reply your agent saw.
+[checkout.js](dist/checkout.js) runs the clock, the bank updates and the two views of each checkout. [app.js](dist/app.js) drives the walkthrough and the controls. The [tests](test/checkout.test.js) run all 117 slider combinations for each of the five scenarios as both a guest and a signed-in shopper. That’s 1,170 runs where I approved one pair. In every one, I expect a single order and I want the order number my agent gives me to match the store’s.
+
+If you find a way to get two orders with one approval, send me the timing and the last reply your agent saw.
 
 ## What I simulated
 
