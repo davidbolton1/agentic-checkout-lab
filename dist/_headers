@@ -4,11 +4,8 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 
-/checkout.js
+/
   Cache-Control: no-cache
 
-/app.js
-  Cache-Control: no-cache
-
-/style.css
+/index.html
   Cache-Control: no-cache

@@ -1,5 +1,6 @@
 node_modules/
 .wrangler/
+.worker-assets/
 .env
 .env.*
 .dev.vars*

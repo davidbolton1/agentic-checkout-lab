@@ -88,8 +88,8 @@ Cedar & Pine is fictional. The browser simulates the agent, store and bank. It n
 
 ## Hosting
 
-When I push to `main`, Cloudflare runs `npm test` before it deploys to [checkout.davidbolton.dev](https://checkout.davidbolton.dev/).
+When I push to `main`, Cloudflare runs `npm test` before it deploys to [checkout.davidbolton.dev](https://checkout.davidbolton.dev/). Wrangler runs [the build](scripts/build.js) to ship the simulator and the page controls in one script. The filename changes whenever either one changes.
 
-Any static host can serve `dist/`. [wrangler.jsonc](wrangler.jsonc) is set up for my Cloudflare Worker. If you fork this, change the Worker name and domain before deploying. You can also remove `routes` and set `workers_dev` to `true` to use your own workers.dev address.
+For another static host, run `npm run build` and serve `.worker-assets/`. [wrangler.jsonc](wrangler.jsonc) is set up for my Cloudflare Worker. If you fork this, change the Worker name and domain before deploying. You can also remove `routes` and set `workers_dev` to `true` to use your own workers.dev address.
 
 [David Bolton](https://davidbolton.dev/) · [MIT license](LICENSE)
