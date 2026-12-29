@@ -121,6 +121,26 @@ test('only verification can advance the unfinished handoff', () => {
   settle(r);
   assert.equal(status(r), 'completed');
 });
+test('returning from verification checks the same checkout while the bank catches up', () => {
+  const r = new Run({ scenario: 'action', bank: 10, auto: false });
+  r.advance(2350);
+  assert.equal(status(r), 'requires_escalation');
+  r.verify();
+  r.verify();
+  assert.ok(r.read());
+  r.advance(2700);
+  assert.equal(r.attempts, 2);
+  assert.equal(status(r), 'complete_in_progress');
+  assert.equal(r.orders.length, 0);
+  r.advance(12350);
+  assert.ok(r.read());
+  settle(r);
+  assert.equal(r.log.filter((e) => e.name === 'Payment verified').length, 1);
+  assert.equal(r.log.filter((e) => e.kind === 'bank').length, 1);
+  assert.equal(r.agent.get(ID).order.id, 'CP-8472');
+  assert.equal(r.orders.length, 1);
+  assert.equal(r.keys.size, 1);
+});
 test('cancel stays closed on a late bank message', () => {
   const r = new Run({ scenario: 'canceled' });
   settle(r);
@@ -222,6 +242,26 @@ test('one approved purchase produces one order across 1,170 timing lab runs', ()
       }
     }
   }
+});
+
+test('the walkthrough and automatic checks find the same order at 7.35s and 10.4s', () => {
+  const manual = new Run({ auto: false });
+  manual.advance(2350);
+  assert.ok(manual.clarifyRetry());
+  manual.advance(3000);
+  assert.ok(manual.answerRetry('safe'));
+  settle(manual);
+  const automatic = Run.compare().first;
+  assert.deepEqual(
+    manual.log.filter((e) => e.name === 'Get Checkout').map((e) => e.ms),
+    [2000, 7000],
+  );
+  assert.deepEqual(automatic.checks.map((check) => check.asked), [2000, 3350, 5700, 10050]);
+  assert.equal(manual.last.ms, 7350);
+  assert.equal(automatic.answer, 10400);
+  assert.equal(manual.orders.length, 1);
+  assert.deepEqual(manual.orders, automatic.run.orders);
+  assert.equal(manual.agent.get(ID).order.id, automatic.run.agent.get(ID).order.id);
 });
 
 test('the 5.7s read is already stale when its reply arrives at 6.05s', () => {

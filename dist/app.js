@@ -175,11 +175,12 @@ const stageNames = [
   'Order history',
   'Receipt',
 ];
-const lengths = [8, 10, 10, 8, 10, 0, 13, 13];
+// The decision waits for the shopper. The receipt is the end of playback.
+const lengths = [8, 10, 10, 8, 10, 0, 13, 0];
 const sumTo = (n) => lengths.slice(0, n).reduce((a, b) => a + b, 0);
 const clock = (value) =>
   Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
-const total = clock(sumTo(8));
+const total = clock(sumTo(lengths.length));
 let mode = 'home',
   step = 0,
   branch = null,
@@ -189,7 +190,22 @@ let mode = 'home',
   started = 0,
   frame,
   scene = 0;
-let lab = { bank: 6, back: 2, fault: 'none', member: false };
+const defaultLab = () => ({ bank: 6, back: 2, fault: 'none', member: false });
+let lab = defaultLab();
+const sandboxNames = ['processing', 'confirmed', 'action', 'canceled', 'timeout'];
+// Keep shareable settings in the address bar. Never replay a purchase from a URL.
+function syncRoute(settings = {}) {
+  if (location.protocol === 'file:') return;
+  const url = new URL(location.href);
+  for (const key of ['case', 'back', 'bank', 'member', 'scenario']) url.searchParams.delete(key);
+  for (const [key, value] of Object.entries(settings)) url.searchParams.set(key, value);
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+function timingSettings(fault, back, bank) {
+  const settings = { case: fault, back, bank };
+  if (lab.member) settings.member = 1;
+  return settings;
+}
 let previousEvent = null,
   latestChoice = -1,
   labStarted = false,
@@ -241,6 +257,12 @@ function transfer(event, host = $('path')) {
 }
 function home() {
   layout('home');
+  syncRoute();
+  lab = defaultLab();
+  comparison = null;
+  labStarted = resumeBranch = resumeLive = false;
+  scene = elapsed = 0;
+  latestChoice = -1;
   branch = null;
   step = 0;
   run = null;
@@ -352,7 +374,7 @@ function sceneData(n) {
     case 5:
       return [
         'What does “try\u00a0again” mean?',
-        'I’d want my agent to ask me that before it spent another $24. What would you tell it?',
+        'I’d want my agent to ask before it spent another $24.',
         chat(run.last.input, run.last.output, item, 'C-014'),
       ];
     case 6:
@@ -364,19 +386,19 @@ function sceneData(n) {
           ]
         : [
             'I’d check C-014 again',
-            'Six seconds in, the store hears from my bank. A second later my agent checks again and gets an order number.',
+            'At 3s I ask my agent to check again. It waits four seconds, looks up C-014 and gets my order number at 7.35s.',
             timeline(),
           ];
     case 7:
       return twice
         ? [
             'I’m getting two pairs',
-            'I spent $48. Approving C-015 didn’t cancel C-014 so Cedar & Pine filled both orders.',
+            'The second order went through first. My original order cleared 1.7 seconds later so I just spent $48 on socks.',
             receipt(run),
           ]
         : [
             'One pair for $24',
-            'If I call Cedar & Pine, I’ll give them my order number, CP-8472. My agent used C-014 to find it.',
+            'My agent checked C-014 again and got order number CP-8472. I’m getting the one pair I asked for.',
             receipt(run),
           ];
   }
@@ -384,30 +406,55 @@ function sceneData(n) {
 const choices = () =>
   btn('safe', 'Check my order', 'primary') + btn('buy', 'Buy another pair', 'outline');
 
+function receiptOptions() {
+  const option = (choice, label, pairs) => {
+    const selected = branch === choice;
+    const count = selected ? run.orders.length : pairs;
+    return `<div class="outcome${selected ? ' selected' : ''}">
+      <span>${label}</span>
+      <strong>$${count * 24}</strong><small>${count} ${count === 1 ? 'pair' : 'pairs'}</small>
+      ${selected ? '<b>' + icon('check') + ' My choice</b>' : ''}
+    </div>`;
+  };
+  return `<div class="outcomes" role="group" aria-label="What each answer costs">
+    ${option('safe', 'Check my order', 1)}
+    ${option('buy', 'Buy another pair', 2)}
+    </div><div class="decision">
+    ${btn('receiptTiming', icon('clock') + 'Compare timing', 'primary')}
+    ${btn(mode === 'quick' ? 'again' : 'retryChoice', 'Choose again', 'plain')}
+    </div>`;
+}
+
+function focusReceipt() {
+  focusButton('receiptTiming');
+  $('story').querySelector('.decision').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+
 // A direct link to the same decision and receipt as the full walkthrough.
 function quickChoice(choice = null) {
   layout('quick');
+  syncRoute({ case: 'try-again' });
   branch = choice;
   step = choice ? 7 : 5;
   buildTour(step);
   $('demo').classList.toggle('active', Boolean(choice));
-  const [title, , art] = sceneData(step);
-  const body = !choice
-    ? 'I approved $24 for one pair of socks but the store still says it’s processing. What should my shopping agent do?'
-    : choice === 'buy'
-      ? 'The second order went through first. My original order cleared 1.7 seconds later so I just spent $48 on socks.'
-      : 'My agent checked C-014 again and got order number CP-8472. I’m getting the one pair I asked for.';
+  $('demo').classList.toggle('finished', Boolean(choice));
+  const [title, description, art] = sceneData(step);
+  const body = choice
+    ? description
+    : 'I approved $24 for one pair of socks but the store still says it’s processing. What should my shopping agent do?';
   const actions = choice
-    ? btn('again', 'Choose again', 'primary') + btn('start', 'Play full demo', 'plain')
-    : choices();
+    ? receiptOptions() + btn('start', icon('play') + 'Play full demo', 'plain fullDemo')
+    : '<div class="decision">' + choices() + '</div>';
   if (choice) $('stage').innerHTML = art;
   $('story').innerHTML =
-    `<div class="eyebrow">${choice ? 'Cedar & Pine receipt' : 'Checkout with Poppy and UCP'}</div><h1>${title}</h1><p class="intro">${body}</p><div class="decision">${actions}</div>`;
+    `<div class="eyebrow">${choice ? 'Cedar & Pine receipt' : 'Checkout with Poppy and UCP'}</div><h1>${title}</h1><p class="intro">${body}</p>${actions}`;
   transfer(run.last);
   $('announce').textContent = title + ' ' + body;
 }
 function tour(auto) {
   layout('tour');
+  syncRoute();
   branch = null;
   $('player').innerHTML =
     '<div class="segments" role="group" aria-label="Walkthrough chapters">' +
@@ -421,6 +468,7 @@ function tour(auto) {
     btn('back', 'Back', 'outline') +
     btn('toggle', '', 'primary') +
     btn('next', 'Next', 'outline') +
+    '<span class="prompt">Choose above</span>' +
     '</div>';
   showStep(0, auto);
   focusButton(auto ? 'toggle' : 'next');
@@ -428,17 +476,20 @@ function tour(auto) {
 let resumeBranch = false;
 function showStep(n, auto = false) {
   pause();
+  const fromReceipt = step === 7;
   step = n;
   elapsed = 0;
   if (n <= 5) branch = null;
   if (n === 5) resumeBranch = auto;
+  $('demo').classList.toggle('finished', n === 7);
   buildTour(n);
   if (n === 6 && !auto) run.advance(8300);
   const [title, body, art] = sceneData(n);
   $('stage').innerHTML = art;
-  const final = btn('retryChoice', 'Go back to “try again”', 'plain');
+  const actions =
+    n === 5 ? '<div class="decision">' + choices() + '</div>' : n === 7 ? receiptOptions() : '';
   $('story').innerHTML =
-    `<div class="animate"><div class="eyebrow">${n + 1} of 8 <span>${stageNames[n]}</span></div><h1>${title}</h1><p class="intro">${body}</p></div>${n === 5 || n === 7 ? '<div class="decision">' + (n === 5 ? choices() : final) + '</div>' : ''}`;
+    `<div class="animate"><div class="eyebrow">${n + 1} of 8 <span>${stageNames[n]}</span></div><h1>${title}</h1><p class="intro">${body}</p></div>${actions}`;
   $('announce').textContent = stageNames[n] + '. ' + body;
   previousEvent = run.last;
   transfer(run.last);
@@ -451,15 +502,23 @@ function showStep(n, auto = false) {
   const back = document.querySelector('[data-do=back]'),
     next = document.querySelector('[data-do=next]');
   back.disabled = n === 0;
-  next.hidden = n === 5;
-  next.textContent = n === 7 ? 'Timing lab' : 'Next';
-  next.setAttribute('aria-label', n === 7 ? 'Open timing lab' : 'Next');
+  next.hidden = n === 5 || n === 7;
   document.querySelector('[data-do=toggle]').hidden = n === 5;
   $('player').classList.toggle('choosing', n === 5);
   progress();
-  if (auto && n !== 5) play();
+  if (auto && lengths[n]) play();
   else transport();
+  if ((n === 0 || fromReceipt) && window.matchMedia('(max-width: 760px)').matches) {
+    // On short phones align with the navigation or the artwork, keeping the player in reach.
+    const overflow =
+      $('player').getBoundingClientRect().bottom + window.scrollY + 10 - window.innerHeight;
+    const nav = document.querySelector('nav').getBoundingClientRect().top + window.scrollY;
+    const poster = $('poster').getBoundingClientRect().top + window.scrollY;
+    const top = overflow <= 0 ? 0 : overflow <= nav ? nav : poster;
+    window.scrollTo({ top, behavior: 'instant' });
+  }
   if (n === 5) focusButton('safe');
+  if (n === 7) focusReceipt();
 }
 function transport() {
   if (mode === 'lab') {
@@ -470,7 +529,7 @@ function transport() {
   const b = document.querySelector('[data-do=toggle]');
   b.innerHTML = running
     ? icon('pause') + 'Pause'
-    : step === 7 && elapsed >= lengths[7]
+    : step === 7
       ? icon('reset') + 'Replay'
       : icon('play') + 'Play';
   $('demo').classList.toggle('paused', !running);
@@ -478,10 +537,9 @@ function transport() {
 function progress() {
   const t = sumTo(step) + elapsed;
   const seg = document.querySelector('[aria-current=step]');
-  seg.style.setProperty('--progress', Math.min(100, (elapsed / (lengths[step] || 1)) * 100) + '%');
+  seg.style.setProperty('--progress', lengths[step] ? (elapsed / lengths[step]) * 100 + '%' : '100%');
   const display = document.querySelector('.controls .time');
-  display.innerHTML =
-    step === 5 ? 'Choose an option above' : clock(t) + '<span> / ' + total + '</span>';
+  display.innerHTML = clock(t) + '<span> / ' + total + '</span>';
 }
 function tick(now) {
   if (!running) return;
@@ -505,14 +563,13 @@ function tick(now) {
       .querySelector('[aria-current=step]')
       .style.setProperty('--progress', (elapsed / lengths[step]) * 100 + '%');
   if (elapsed >= lengths[step]) {
-    if (step === 7) pause();
-    else showStep(step + 1, true);
+    showStep(step + 1, true);
     return;
   }
   frame = requestAnimationFrame(tick);
 }
 function play() {
-  if (running || mode === 'home' || (mode === 'tour' && step === 5)) return;
+  if (running || mode === 'home' || (mode === 'tour' && !lengths[step])) return;
   if (mode === 'tour' && step === 6 && elapsed === 0 && run.now >= 8300) {
     buildTour(6);
     $('stage').innerHTML = timeline();
@@ -573,6 +630,7 @@ function observation(r) {
 }
 function sandbox(i = 0) {
   layout('sandbox');
+  syncRoute({ case: 'sandbox', scenario: sandboxNames[i] });
   scene = i;
   latestChoice = -1;
   run = new CheckoutRun({
@@ -626,7 +684,7 @@ function updateSandbox() {
 function check() {
   if (run.pending || !run.read()) return;
   manualCheck = true;
-  const b = document.querySelector('[data-do=check]');
+  const b = $('caseActions').querySelector('button');
   if (b) {
     b.disabled = true;
     b.textContent = 'Checking C-014…';
@@ -639,6 +697,8 @@ function slider(id, name, value, max) {
 }
 let comparison;
 const atTime = (ms) => ms / 1000 + 's';
+const retryExplanation =
+  'In the walkthrough I ask my agent to check again at 3s. It waits four seconds and gets my order number at 7.35s. In the lab it checks on its own. With chat at 2s and the bank at 6s, the check at 5.7s just misses the update. The next check starts at 10.05s and confirms my order at 10.4s.';
 function compareTiming(back, bank) {
   layout('compare');
   $('stage').innerHTML = `<div class="slip">
@@ -653,7 +713,8 @@ function compareTiming(back, bank) {
       ${slider('bankAt', 'Bank tells the store', bank, 12)}
     </div>
     <div class="decision">${btn('singleRun', '', 'primary')}${btn('copyComparison', 'Copy link', 'plain')}</div>
-    <input id="copyFallback" aria-label="Comparison link" readonly hidden>`;
+    <input id="copyFallback" aria-label="Comparison link" readonly hidden>
+    <details class="scheduleNote"><summary>Why 7.35s in the walkthrough?</summary><p>${retryExplanation}</p></details>`;
   $('firstBack').oninput = $('bankAt').oninput = renderComparison;
   renderComparison();
 }
@@ -672,6 +733,7 @@ function explainTiming({ first, second, bankAt, difference }) {
 function renderComparison() {
   const back = +$('firstBack').value;
   const bank = +$('bankAt').value;
+  syncRoute(timingSettings('compare', back, bank));
   comparison = CheckoutRun.compare({ back, bank, member: lab.member });
   const { first, second, bankAt, difference } = comparison;
   run = first.run;
@@ -705,12 +767,9 @@ function renderComparison() {
 const inspectTime = (result) => result.checks.at(-2)?.received ?? result.checks[0].asked;
 
 async function copyComparison(button) {
-  const settings = new URLSearchParams({
-    case: 'compare',
-    back: comparison.first.back,
-    bank: comparison.bankAt / 1000,
-  });
-  if (lab.member) settings.set('member', '1');
+  const settings = new URLSearchParams(
+    timingSettings('compare', comparison.first.back, comparison.bankAt / 1000),
+  );
   const url = 'https://checkout.davidbolton.dev/?' + settings;
   const current = comparison;
   try {
@@ -724,7 +783,7 @@ async function copyComparison(button) {
     field.select();
   }
 }
-function laboratory(fault = lab.fault) {
+function laboratory(fault = 'none') {
   layout('lab');
   lab.fault = fault;
   labStarted = false;
@@ -740,7 +799,7 @@ function laboratory(fault = lab.fault) {
     <label class="member"><input type="checkbox" id="member" ${lab.member ? 'checked' : ''}>Check out with my store account</label>
     </div></div>
     <div class="labControls">${btn('run', '', 'primary')}${btn('event', 'Next event', 'outline')}${btn('rewind', icon('reset') + 'Reset', 'plain')}</div>
-    ${fault === 'none' ? btn('compare', 'What if I come back a second later?', 'plain compareLink') : ''}`;
+    ${fault === 'none' ? btn('compare', '', 'plain compareLink') : ''}`;
   $('stage').innerHTML =
     `<div class="monitor"><div class="ledgerTop"><b>${icon('clock')} Checkout C-014</b><span id="liveTime"></span></div>
     <div id="livePath"></div>
@@ -770,6 +829,10 @@ function editSettings() {
 }
 function resetLab() {
   pause();
+  syncRoute(timingSettings(lab.fault, lab.back, lab.bank));
+  const compare = document.querySelector('[data-do=compare]');
+  if (compare)
+    compare.textContent = lab.back === 8 ? 'Compare 7s and 8s' : 'What if I come back a second later?';
   labStarted = false;
   run = new CheckoutRun(lab);
   $('editSettings').innerHTML =
@@ -935,7 +998,7 @@ function about() {
     <h3>Didn’t I already approve this?</h3>
     <p>I already reviewed the total and agreed to buy the socks in the UCP checkout. I wouldn’t ask for a second approval through Poppy Operations. I still have to verify the payment with my bank.</p>
     <h3>When does my agent find out?</h3>
-    <p>In the timing lab I can come back to chat a second later and get my answer sooner. My agent waits one second after a pending reply, then two, then four between checks. If one just misses the bank update it can be a while before I hear back.</p>
+    <p>${retryExplanation}</p>
     <p><a href="?case=compare">Compare the two runs</a> and jump to the reply that came back at 6.05 seconds.</p>
     ${sources}<p class="note">Cedar &amp; Pine is fictional. I picked the timing for this demo and simulated the checkout and bank messages in your browser.</p><p class="signature"><a href="https://davidbolton.dev/" target="_blank" rel="noopener">David Bolton</a></p>`,
   );
@@ -990,6 +1053,12 @@ function doAction(action, b) {
       break;
     case 'reset':
     case 'guide':
+      if (location.protocol === 'file:' && location.search) {
+        const url = new URL(location.href);
+        url.search = '';
+        location.replace(url);
+        break;
+      }
       home();
       focusButton('guide');
       break;
@@ -1004,14 +1073,10 @@ function doAction(action, b) {
       break;
     case 'next':
       if (step < 7) showStep(step + 1);
-      else {
-        laboratory();
-        focusButton('lab');
-      }
       break;
     case 'toggle':
       if (running) pause();
-      else if (step === 7 && elapsed >= lengths[7]) showStep(0, true);
+      else if (step === 7) showStep(0, true);
       else play();
       break;
     case 'jump':
@@ -1021,7 +1086,7 @@ function doAction(action, b) {
     case 'buy':
       if (mode === 'quick') {
         quickChoice(action);
-        focusButton('again');
+        focusReceipt();
         break;
       }
       branch = action;
@@ -1048,15 +1113,19 @@ function doAction(action, b) {
     case 'receipt':
       openSheet('Order receipt', receipt(run));
       break;
-    case 'verify':
-      openSheet('Store verification', verification() + btn('return', 'Return to chat', 'primary'));
+    case 'verify': {
+      // Verification has succeeded when the shopper sees the success message.
+      // Every exit (button, X, outside click or Escape) returns to the same check.
+      const verified = run;
+      verified.verify();
+      openSheet('Store verification', verification() + btn('close', 'Return to chat', 'primary'));
+      sheet.addEventListener('close', () => {
+        if (mode !== 'sandbox' || run !== verified) return;
+        check();
+        topPage();
+      }, { once: true });
       break;
-    case 'return':
-      sheet.close();
-      run.verify();
-      check();
-      topPage();
-      break;
+    }
     case 'new':
       openSheet(
         'New purchase',
@@ -1068,6 +1137,11 @@ function doAction(action, b) {
     case 'lab':
       laboratory('none');
       focusButton('lab');
+      break;
+    case 'receiptTiming':
+      lab = defaultLab();
+      compareTiming(lab.back, lab.bank);
+      $('firstBack').focus({ preventScroll: true });
       break;
     case 'compare':
       compareTiming(Math.min(7, lab.back), lab.bank);
@@ -1141,8 +1215,12 @@ const setting = (key, max, fallback) => {
   return /^\d{1,2}$/.test(value) && Number(value) <= max ? Number(value) : fallback;
 };
 if (requestedCase === 'try-again') quickChoice();
-else if (requestedCase === 'compare') {
+else if (requestedCase === 'sandbox') {
+  sandbox(Math.max(0, sandboxNames.indexOf(query.get('scenario'))));
+} else if (requestedCase === 'compare' || tests.some(([key]) => key === requestedCase)) {
   lab.member = query.get('member') === '1';
-  compareTiming(setting('back', 7, 2), setting('bank', 12, 6));
-} else if (tests.some(([key]) => key === requestedCase)) laboratory(requestedCase);
-else home();
+  lab.bank = setting('bank', 12, lab.bank);
+  lab.back = setting('back', requestedCase === 'compare' ? 7 : 8, lab.back);
+  if (requestedCase === 'compare') compareTiming(lab.back, lab.bank);
+  else laboratory(requestedCase);
+} else home();

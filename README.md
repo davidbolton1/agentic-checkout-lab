@@ -2,7 +2,7 @@
 
 I asked my shopping agent to buy one pair for $24. I verified the payment and got back to the chat before the store heard from my bank. My order still says “processing” so I type “Can you try again?”
 
-[**Try both answers**](https://checkout.davidbolton.dev/?case=try-again) · [Full walkthrough (1:12)](https://checkout.davidbolton.dev/) · [Compare two runs](https://checkout.davidbolton.dev/?case=compare)
+[**Try both answers**](https://checkout.davidbolton.dev/?case=try-again) · [Full walkthrough (0:59)](https://checkout.davidbolton.dev/) · [Compare two runs](https://checkout.davidbolton.dev/?case=compare)
 
 [![Try the simulated checkout. Should my shopping agent check my $24 order or buy another pair?](dist/preview.jpg)](https://checkout.davidbolton.dev/?case=try-again)
 
@@ -19,7 +19,9 @@ Open **Protocol trace** on the $48 receipt and look for **Second purchase approv
 
 ## I got back later and got my answer sooner
 
-[Try this one with the bank at 6 seconds.](https://checkout.davidbolton.dev/?case=compare&back=2&bank=6) If I get back to chat at 2 seconds my agent confirms the order at 10.4. If I get back at 3 it confirms at 7.05.
+In the walkthrough I ask my agent to check again at 3 seconds. It waits four seconds, looks up `C-014` and gets my order number at 7.35. What if I hadn’t asked?
+
+Pick **Compare timing** on either receipt. [With the bank at 6 seconds](https://checkout.davidbolton.dev/?case=compare&back=2&bank=6), my agent checks on its own. If I get back to chat at 2 seconds it confirms the order at 10.4. If I get back at 3 it confirms at 7.05.
 
 Pick **Jump to 6.05s**. The store has my order but my agent just got a reply that says “processing.” It asked at 5.7 seconds and the bank update came in while the reply was on its way. My agent waits another four seconds before it checks again.
 
