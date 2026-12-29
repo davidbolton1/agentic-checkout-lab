@@ -6,7 +6,7 @@ Now I’m looking at “still processing” and I type “Can you try again?”
 
 What did I just give my agent permission to do?
 
-[Try the checkout](https://davidbolton.dev/checkout/) · [Open the timing lab](https://davidbolton.dev/checkout/?case=none)
+[Try the checkout](https://checkout.davidbolton.dev/) · [Open the timing lab](https://checkout.davidbolton.dev/?case=none)
 
 ## Try it both ways
 
@@ -49,10 +49,10 @@ In **Timing lab**, set chat to 2 seconds and the bank to 3. On a phone, tap **Ed
 
 | Try this | What I’d check |
 | --- | --- |
-| [Send the same webhook twice](https://davidbolton.dev/checkout/?case=duplicate) | Does the store recognize the event it already handled? |
-| [Deliver an older update last](https://davidbolton.dev/checkout/?case=stale) | Can a late “pending” message undo “paid”? |
-| [Lose a status reply](https://davidbolton.dev/checkout/?case=read) | Does the agent look up the same checkout again? |
-| [Lose the purchase reply](https://davidbolton.dev/checkout/?case=submit) | After two status checks time out, compare the two Complete Checkout requests. Did the idempotency key change? |
+| [Send the same webhook twice](https://checkout.davidbolton.dev/?case=duplicate) | Does the store recognize the event it already handled? |
+| [Deliver an older update last](https://checkout.davidbolton.dev/?case=stale) | Can a late “pending” message undo “paid”? |
+| [Lose a status reply](https://checkout.davidbolton.dev/?case=read) | Does the agent look up the same checkout again? |
+| [Lose the purchase reply](https://checkout.davidbolton.dev/?case=submit) | After two status checks time out, compare the two Complete Checkout requests. Did the idempotency key change? |
 
 ## Run it locally
 
