@@ -62,7 +62,7 @@ Open [dist/index.html](dist/index.html) in a browser after downloading the repo.
 python3 -m http.server 8080 --directory dist
 ```
 
-Open [localhost:8080](http://localhost:8080/). To run the tests with Node.js 22 or later, run `node --test`. There’s nothing to install.
+Open [localhost:8080](http://localhost:8080/). With Node.js 22 or later, run `npm test` from the repo root. It checks the browser script for syntax errors and runs the checkout tests. There’s nothing to install.
 
 [checkout.js](dist/checkout.js) runs the clock, the bank updates and the two views of each checkout. [app.js](dist/app.js) drives the walkthrough and the controls. The [tests](test/checkout.test.js) run all 117 slider combinations for each of the five scenarios as both a guest and a signed-in shopper. That’s 1,170 runs where I approved one pair. In every one, I expect a single order and I want the order number my agent gives me to match the store’s.
 
@@ -75,6 +75,8 @@ I used [Personal Agent Protocol (Poppy)](https://personalagentprotocol.org/docs/
 Cedar & Pine is fictional. The browser simulates the agent, store and bank. It never sends a payment or calls a live service. I shortened the messages and left out signatures and credentials. I picked the webhook format, timing, retry limits and 24-second cutoff for this example. For actual integrations, use the protocol specs linked above.
 
 ## Hosting
+
+When I push to `main`, Cloudflare runs `npm test` before it deploys to [checkout.davidbolton.dev](https://checkout.davidbolton.dev/).
 
 Any static host can serve `dist/`. [wrangler.jsonc](wrangler.jsonc) is set up for my Cloudflare Worker. If you fork this, change the Worker name and domain before deploying. You can also remove `routes` and set `workers_dev` to `true` to use your own workers.dev address.
 
