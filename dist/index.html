@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f8f8f2" />
+    <title>Did my order go through? · Cedar &amp; Pine</title>
+    <meta
+      name="description"
+      content="I asked my shopping agent to buy one pair of socks. What happens if I get back to the chat before the store hears from my bank?"
+    />
+    <meta name="author" content="David Bolton" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Did my order go through?" />
+    <meta
+      property="og:description"
+      content="If I tell my shopping agent to try again, did I just buy the socks twice? Try it with Poppy and UCP."
+    />
+    <meta property="og:image" content="https://davidbolton.dev/checkout/trail.webp" />
+    <meta
+      property="og:image:alt"
+      content="A pair of burnt orange hiking socks above a mountain trail."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="checkout.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="./" aria-label="Cedar and Pine, start over"
+          ><img src="mark.svg" width="46" height="42" alt="" />Cedar &amp; Pine</a
+        >
+        <nav aria-label="Demo mode">
+          <button id="guide" data-do="guide" aria-pressed="true">Walkthrough</button
+          ><button id="sandbox" data-do="sandbox" aria-pressed="false">Sandbox</button
+          ><button id="lab" data-do="lab" aria-pressed="false">Timing lab</button>
+        </nav>
+        <button class="trace" data-do="trace" aria-haspopup="dialog">
+          <i data-i="code"></i>Protocol trace
+        </button>
+      </div>
+    </header>
+    <main class="wrap" id="demo">
+      <section id="poster" aria-label="Cedar and Pine store">
+        <picture
+          ><source media="(max-width:760px)" srcset="trail.webp" />
+          <img
+            class="art"
+            src="alpine.webp"
+            fetchpriority="high"
+            alt="Burnt orange merino hiking socks with pine-green heels against a sunlit mountain range"
+        /></picture>
+        <div class="product">
+          <div>
+            <h2>Merino Trail Socks</h2>
+            <span><b class="swatch"></b>Burnt orange <b>·</b> Medium <b>·</b> 1 pair</span>
+          </div>
+          <strong>$24.00</strong>
+        </div>
+        <div id="stage"></div>
+      </section>
+      <section class="right" aria-label="Interactive checkout">
+        <div id="story"></div>
+        <div id="player" hidden></div>
+        <div id="path" aria-label="Follow the handoff"></div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span>Simulated checkout. No real payments.</span>
+      <div>
+        <a
+          class="repo"
+          href="https://github.com/davidbolton1/agentic-checkout-lab"
+          target="_blank"
+          rel="noopener"
+          >GitHub</a
+        ><button data-do="about" aria-haspopup="dialog">How it works</button
+        ><button data-do="reset" class="reset" hidden><i data-i="reset"></i>Restart</button>
+      </div>
+    </footer>
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <div class="sheetTop">
+        <h2 id="sheetTitle"></h2>
+        <button data-do="close" aria-label="Close dialog" autofocus><i data-i="x"></i></button>
+      </div>
+      <div id="sheetBody"></div>
+    </dialog>
+    <div class="sr" id="announce" aria-live="polite" aria-atomic="true"></div>
+    <noscript>Enable JavaScript to explore this simulated checkout.</noscript>
+  </body>
+</html>

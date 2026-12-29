@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agentic-checkout-lab",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "checkout.davidbolton.dev", "custom_domain": true }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "agentic-checkout-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser simulation of a shopping agent checking an order while the store waits for the bank.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --check dist/app.js && node --test"
+  }
+}
