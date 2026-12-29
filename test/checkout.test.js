@@ -165,9 +165,48 @@ test('a guest and a signed-in shopper both need a separate approval for another 
   }
 });
 
-test('one approved purchase produces one order across all 1,170 timing lab combinations', () => {
+test('“try again” on its own never authorizes a second purchase', () => {
+  const run = new Run({ auto: false });
+  assert.equal(run.clarifyRetry(), false);
+  run.advance(2350);
+  assert.equal(run.answerRetry('buy'), false);
+  assert.equal(run.clarifyRetry(), true);
+  assert.equal(run.last.input, 'Can you try again?');
+  assert.equal(run.answerRetry('try again'), false);
+  settle(run);
+  assert.equal(run.orders.length, 1);
+  assert.deepEqual([...run.keys.keys()], ['demo-014']);
+  assert.equal(run.store.has('C-015'), false);
+  assert.equal(run.log.filter((e) => e.name === 'Second purchase approved').length, 0);
+});
+
+test('the two answers lead to different receipts and the trace explains why', () => {
+  for (const choice of ['safe', 'buy']) {
+    const run = new Run({ auto: false });
+    run.advance(2350);
+    assert.equal(run.clarifyRetry(), true);
+    run.advance(3000);
+    assert.equal(run.answerRetry(choice), true);
+    assert.equal(run.answerRetry('buy'), false);
+    run.advance(8300);
+    const buying = choice === 'buy';
+    const updates = run.log.filter((e) => e.kind === 'bank');
+    const approvals = run.log.filter((e) => e.name === 'Second purchase approved');
+    assert.equal(approvals.length, buying ? 1 : 0);
+    assert.equal(run.orders.length * 24, buying ? 48 : 24);
+    assert.deepEqual(
+      updates.map((e) => [e.ms, e.output.id]),
+      buying ? [[4300, 'C-015'], [6000, 'C-014']] : [[6000, 'C-014']],
+    );
+    for (const order of run.orders) assert.equal(run.agent.get(order.id).order.id, order.order);
+    assert.equal(run.queue.length, 0);
+  }
+});
+
+test('one approved purchase produces one order across 1,170 timing lab runs', () => {
   for (const fault of ['none', 'duplicate', 'stale', 'read', 'submit']) {
     for (const member of [false, true]) {
+      // A lost purchase reply skips browser verification. Varying back must have no effect there.
       for (let back = 0; back <= 8; back++) {
         for (let bank = 0; bank <= 12; bank++) {
           const settings = { fault, member, back, bank };

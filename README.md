@@ -1,25 +1,32 @@
-# Did my order go through?
+# Did I just spend $48 on socks?
 
-I asked my shopping agent to buy one pair of socks. I verified the $24 payment and got back to the chat before the store heard from my bank.
+I asked my shopping agent to buy one pair for $24. I verified the payment and got back to the chat before the store heard from my bank. My order still says “processing” so I type “Can you try again?”
 
-Now I’m looking at “still processing” and I type “Can you try again?”
+[**Try both answers**](https://checkout.davidbolton.dev/?case=try-again) · [Full walkthrough (1:12)](https://checkout.davidbolton.dev/) · [Timing lab](https://checkout.davidbolton.dev/?case=none)
 
-What did I just give my agent permission to do?
+[![Try the simulated checkout. Should my shopping agent check my $24 order or buy another pair?](dist/preview.jpg)](https://checkout.davidbolton.dev/?case=try-again)
 
-[Try the checkout](https://checkout.davidbolton.dev/) · [Open the timing lab](https://checkout.davidbolton.dev/?case=none)
+## The second order goes through first
 
-## Try it both ways
+If I approve another pair and you check the store at 4.3 seconds, you’ll see exactly one order for $24. Looks right until you check which one it is.
 
-Pick **Step by step** and go to **Your call**. Check my order, then go back and buy another pair. Look at the order numbers on the receipt.
-
-Here’s the part I like. The second order goes through first. If I only checked whether I had an order, I could stop looking right there and miss the first one.
-
-| What I approved | Checkout | When the store got confirmation | Order |
+| When the store heard from my bank | What I approved | Checkout | Order |
 | --- | --- | --- | --- |
-| The original pair | `C-014` | 6 seconds | `CP-8472` |
-| Another pair, if I say yes | `C-015` | 4.3 seconds | `CP-8473` |
+| 4.3 seconds | Another pair | `C-015` | `CP-8473` |
+| 6 seconds | The original pair | `C-014` | `CP-8472` |
 
-## Where the answers come from
+Open **Protocol trace** on the $48 receipt and look for **Second purchase approved**. Close the trace and pick **Choose again**, then **Check my order**. My agent looks up `C-014` again and I get the one pair I asked for.
+
+## Lost replies and late webhooks
+
+| Try this | What I’d check |
+| --- | --- |
+| [Lose the purchase reply](https://checkout.davidbolton.dev/?case=submit) | After two status checks time out, compare the two Complete Checkout requests. Did the idempotency key change? |
+| [Lose a status reply](https://checkout.davidbolton.dev/?case=read) | Does the agent look up the same checkout again? |
+| [Send the same webhook twice](https://checkout.davidbolton.dev/?case=duplicate) | Does the store recognize the event it already handled? |
+| [Deliver an older update last](https://checkout.davidbolton.dev/?case=stale) | Can a late “pending” message undo “paid”? |
+
+## When the store knows before my agent
 
 The store has its own record of the checkout. My agent only knows what came back in the last reply. Here’s what happens if I just check on the first pair.
 
@@ -45,15 +52,6 @@ sequenceDiagram
 
 In **Timing lab**, set chat to 2 seconds and the bank to 3. On a phone, tap **Edit** first. Use **Next event** until the store shows one order. What does the agent say at that point? Open **Protocol trace** to see the last reply it got.
 
-## Break one thing at a time
-
-| Try this | What I’d check |
-| --- | --- |
-| [Send the same webhook twice](https://checkout.davidbolton.dev/?case=duplicate) | Does the store recognize the event it already handled? |
-| [Deliver an older update last](https://checkout.davidbolton.dev/?case=stale) | Can a late “pending” message undo “paid”? |
-| [Lose a status reply](https://checkout.davidbolton.dev/?case=read) | Does the agent look up the same checkout again? |
-| [Lose the purchase reply](https://checkout.davidbolton.dev/?case=submit) | After two status checks time out, compare the two Complete Checkout requests. Did the idempotency key change? |
-
 ## Run it locally
 
 Open [dist/index.html](dist/index.html) in a browser after downloading the repo. You can also serve the folder from the repo root.
@@ -64,7 +62,11 @@ python3 -m http.server 8080 --directory dist
 
 Open [localhost:8080](http://localhost:8080/). With Node.js 22 or later, run `npm test` from the repo root. It checks the browser script for syntax errors and runs the checkout tests. There’s nothing to install.
 
-[checkout.js](dist/checkout.js) runs the clock, the bank updates and the two views of each checkout. [app.js](dist/app.js) drives the walkthrough and the controls. The [tests](test/checkout.test.js) run all 117 slider combinations for each of the five scenarios as both a guest and a signed-in shopper. That’s 1,170 runs where I approved one pair. In every one, I expect a single order and I want the order number my agent gives me to match the store’s.
+[checkout.js](dist/checkout.js) runs the clock, the bank updates and the two views of each checkout. [app.js](dist/app.js) drives the walkthrough and the controls.
+
+The [tests](test/checkout.test.js) run each of the five scenarios as a guest and as a signed-in shopper. They vary when I get back to chat and when the bank tells the store. The lost purchase reply skips browser verification so changing my return time shouldn’t matter there.
+
+Across 1,170 runs where I approved one pair, I expect one order and I want the number my agent gives me to match the store’s. Separate tests cover what happens when I actually approve another pair.
 
 If you find a way to get two orders with one approval, send me the timing and the last reply your agent saw.
 

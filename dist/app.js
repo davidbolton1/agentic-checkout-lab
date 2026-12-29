@@ -203,7 +203,7 @@ function layout(where) {
   previousEvent = null;
   manualCheck = false;
   $('demo').className = mode === 'home' ? 'wrap' : 'wrap active ' + mode;
-  $('guide').setAttribute('aria-pressed', ['tour', 'home'].includes(where));
+  $('guide').setAttribute('aria-pressed', ['tour', 'quick', 'home'].includes(where));
   for (const id of ['sandbox', 'lab']) $(id).setAttribute('aria-pressed', where === id);
   $('player').hidden = mode !== 'tour';
   document.querySelector('.reset').hidden = mode === 'home';
@@ -255,12 +255,22 @@ function buildTour(n) {
     return;
   }
   run.advance(n === 3 ? 2000 : 2350);
+  if (n >= 5) run.clarifyRetry();
   if (n >= 6) {
     run.advance(3000);
-    if (branch === 'buy') run.buyAgain();
-    run.schedule(7000, 'look up original', () => run.read());
-    if (branch === 'buy') run.schedule(7700, 'look up second', () => run.read('C-015'));
-    if (n === 7) run.advance(8300);
+    run.answerRetry(branch);
+    if (n === 7) {
+      run.advance(8300);
+      run.send(
+        'agent',
+        'user',
+        'Order confirmation',
+        'My agent can now tell me what Cedar & Pine confirmed.',
+        { orders: run.orders.map((c) => c.order) },
+        price(run.orders.length),
+        'chat',
+      );
+    }
   }
 }
 function timeline() {
@@ -340,15 +350,9 @@ function sceneData(n) {
       ];
     case 5:
       return [
-        'What does “try again” mean?',
+        'What does “try\u00a0again” mean?',
         'I’d want my agent to ask me that before it spent another $24. What would you tell it?',
-        card(
-          'agent',
-          'Shopping agent',
-          'C-014',
-          '<div class="bubble">Can you try again?</div><div class="answer">Do you mean check on your order or buy another pair?</div>' +
-            item,
-        ),
+        chat(run.last.input, run.last.output, item, 'C-014'),
       ];
     case 6:
       return twice
@@ -375,6 +379,31 @@ function sceneData(n) {
             receipt(run),
           ];
   }
+}
+const choices = () =>
+  btn('safe', 'Check my order', 'primary') + btn('buy', 'Buy another pair', 'outline');
+
+// A direct link to the same decision and receipt as the full walkthrough.
+function quickChoice(choice = null) {
+  layout('quick');
+  branch = choice;
+  step = choice ? 7 : 5;
+  buildTour(step);
+  $('demo').classList.toggle('active', Boolean(choice));
+  const [title, , art] = sceneData(step);
+  const body = !choice
+    ? 'I approved $24 for one pair of socks but the store still says it’s processing. What should my shopping agent do?'
+    : choice === 'buy'
+      ? 'The second order went through first. My original order cleared 1.7 seconds later so I just spent $48 on socks.'
+      : 'My agent checked C-014 again and got order number CP-8472. I’m getting the one pair I asked for.';
+  const actions = choice
+    ? btn('again', 'Choose again', 'primary') + btn('start', 'Play full demo', 'plain')
+    : choices();
+  if (choice) $('stage').innerHTML = art;
+  $('story').innerHTML =
+    `<div class="eyebrow">${choice ? 'Cedar & Pine receipt' : 'Checkout with Poppy and UCP'}</div><h1>${title}</h1><p class="intro">${body}</p><div class="decision">${actions}</div>`;
+  transfer(run.last);
+  $('announce').textContent = title + ' ' + body;
 }
 function tour(auto) {
   layout('tour');
@@ -404,22 +433,11 @@ function showStep(n, auto = false) {
   if (n === 5) resumeBranch = auto;
   buildTour(n);
   if (n === 6 && !auto) run.advance(8300);
-  if (n === 7)
-    run.send(
-      'agent',
-      'user',
-      'Order confirmation',
-      'My agent can now tell me what Cedar & Pine confirmed.',
-      { orders: run.orders.map((c) => c.order) },
-      price(run.orders.length),
-      'chat',
-    );
   const [title, body, art] = sceneData(n);
   $('stage').innerHTML = art;
-  const pick = btn('safe', 'Check my order', 'primary') + btn('buy', 'Buy another pair', 'outline');
   const final = btn('retryChoice', 'Go back to “try again”', 'plain');
   $('story').innerHTML =
-    `<div class="animate"><div class="eyebrow">${n + 1} of 8 <span>${stageNames[n]}</span></div><h1>${title}</h1><p class="intro">${body}</p></div>${n === 5 || n === 7 ? '<div class="decision">' + (n === 5 ? pick : final) + '</div>' : ''}`;
+    `<div class="animate"><div class="eyebrow">${n + 1} of 8 <span>${stageNames[n]}</span></div><h1>${title}</h1><p class="intro">${body}</p></div>${n === 5 || n === 7 ? '<div class="decision">' + (n === 5 ? choices() : final) + '</div>' : ''}`;
   $('announce').textContent = stageNames[n] + '. ' + body;
   previousEvent = run.last;
   transfer(run.last);
@@ -838,7 +856,7 @@ function trace() {
   const caption =
     mode === 'home'
       ? 'Example · First status check'
-      : mode === 'tour'
+      : mode === 'tour' || mode === 'quick'
         ? stageNames[step]
         : mode === 'lab'
           ? 'Timing lab'
@@ -909,9 +927,18 @@ function doAction(action, b) {
       break;
     case 'safe':
     case 'buy':
+      if (mode === 'quick') {
+        quickChoice(action);
+        focusButton('again');
+        break;
+      }
       branch = action;
       showStep(6, resumeBranch);
       focusButton(resumeBranch ? 'toggle' : 'next');
+      break;
+    case 'again':
+      quickChoice();
+      focusButton('safe');
       break;
     case 'retryChoice':
       showStep(5);
@@ -996,5 +1023,6 @@ document.addEventListener('visibilitychange', () => {
 
 // The README links straight to reproducible cases. Only accept known scenario names.
 const requestedCase = new URLSearchParams(location.search).get('case');
-if (tests.some(([key]) => key === requestedCase)) laboratory(requestedCase);
+if (requestedCase === 'try-again') quickChoice();
+else if (tests.some(([key]) => key === requestedCase)) laboratory(requestedCase);
 else home();

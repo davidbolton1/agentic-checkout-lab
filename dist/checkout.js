@@ -22,6 +22,7 @@ class CheckoutRun {
     this.attempts = 0;
     this.verified = false;
     this.cameBack = false;
+    this.awaitingChoice = false;
     this.recovered = false;
     this.expiry = 24000;
     this.session = member ? 'S-203' : 'S-104';
@@ -301,7 +302,9 @@ class CheckoutRun {
       'agent',
       'store',
       'Get Checkout',
-      'My agent is checking on ' + id + '. I haven’t asked it to buy anything else.',
+      this.store.has('C-015')
+        ? 'I approved two purchases so my agent has to check each one. This request is for ' + id + '.'
+        : 'My agent is checking on ' + id + '. I haven’t asked it to buy anything else.',
       { id },
       'Waiting for the response',
     );
@@ -343,14 +346,51 @@ class CheckoutRun {
     });
     return true;
   }
+  canChoose() {
+    return (
+      this.cameBack &&
+      this.agent.get('C-014')?.status === 'complete_in_progress' &&
+      !this.store.has('C-015') &&
+      this.now < this.expiry
+    );
+  }
+  clarifyRetry() {
+    if (this.awaitingChoice || !this.canChoose()) return false;
+    this.awaitingChoice = true;
+    this.send(
+      'user',
+      'agent',
+      'Can you try again?',
+      'I approved one pair for $24. My agent still needs to ask what I meant before it spends another $24.',
+      'Can you try again?',
+      'Do you mean check on your order or buy another pair?',
+      'chat',
+    );
+    return true;
+  }
+  // Both versions of the demo replay the same two answers to “Can you try again?”
+  answerRetry(choice) {
+    if (!this.awaitingChoice || !this.canChoose()) return false;
+    if (choice === 'buy') {
+      if (!this.buyAgain()) return false;
+    } else if (choice === 'safe') {
+      this.send(
+        'user',
+        'agent',
+        'Check my order',
+        'I’m asking about the pair I already approved so my agent keeps the same checkout ID.',
+        'Check my order',
+        'Look up C-014 again',
+        'chat',
+      );
+    } else return false;
+    this.awaitingChoice = false;
+    this.schedule(this.now + 4000, 'look up original', () => this.read());
+    if (choice === 'buy') this.schedule(this.now + 4700, 'look up second', () => this.read('C-015'));
+    return true;
+  }
   buyAgain() {
-    if (
-      !this.cameBack ||
-      this.agent.get('C-014')?.status !== 'complete_in_progress' ||
-      this.store.has('C-015') ||
-      this.now >= this.expiry
-    )
-      return false;
+    if (!this.canChoose()) return false;
     this.create('C-015');
     this.approve('C-015');
     this.submit('C-015', 'demo-015');
