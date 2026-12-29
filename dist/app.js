@@ -163,7 +163,7 @@ const receipt = (run) =>
   );
 const sheet = $('sheet');
 const pretty = (ms) => '+' + Math.round(ms / 10) / 100 + 's';
-const seconds = (ms) => '+' + (ms / 1000).toFixed(1) + 's';
+const seconds = (ms) => '+' + (ms / 1000).toFixed(2) + 's';
 const actors = { user: 'Shopper', agent: 'Agent', store: 'Store', bank: 'Bank' };
 const stageNames = [
   'Shopping',
@@ -204,7 +204,8 @@ function layout(where) {
   manualCheck = false;
   $('demo').className = mode === 'home' ? 'wrap' : 'wrap active ' + mode;
   $('guide').setAttribute('aria-pressed', ['tour', 'quick', 'home'].includes(where));
-  for (const id of ['sandbox', 'lab']) $(id).setAttribute('aria-pressed', where === id);
+  $('sandbox').setAttribute('aria-pressed', where === 'sandbox');
+  $('lab').setAttribute('aria-pressed', where === 'lab' || where === 'compare');
   $('player').hidden = mode !== 'tour';
   document.querySelector('.reset').hidden = mode === 'home';
   $('path').innerHTML = '';
@@ -302,7 +303,7 @@ function timeline() {
           'agent',
           'Agent checks again',
           second ? 'Both orders confirmed' : original ? 'Found CP-8472' : 'Waiting to check again',
-          original ? (second ? '+8s' : '+7.4s') : '…',
+          original ? (second ? '+8.05s' : '+7.35s') : '…',
         );
   return card(
     'clock',
@@ -636,6 +637,93 @@ function check() {
 function slider(id, name, value, max) {
   return `<label class="setting" for="${id}"><span>${name}</span><output id="${id}Out">${value}s</output><input type="range" min="0" max="${max}" id="${id}" step="1" value="${value}"></label>`;
 }
+let comparison;
+const atTime = (ms) => ms / 1000 + 's';
+function compareTiming(back, bank) {
+  layout('compare');
+  $('stage').innerHTML = `<div class="slip">
+    <div class="ledgerTop"><b>${icon('clock')} Same order · $24</b><span id="bankMark"></span></div>
+    <div id="tracks"></div>
+    <div class="legend"><span>Agent checks</span><span>Bank update</span><span>Confirmed</span></div>
+  </div>`;
+  $('story').innerHTML = `<div class="eyebrow">I came back to chat a second later</div>
+    <h1 id="verdict"></h1><p class="intro" id="why"></p>
+    <div class="compareSettings">
+      ${slider('firstBack', 'Back in chat', back, 7)}
+      ${slider('bankAt', 'Bank tells the store', bank, 12)}
+    </div>
+    <div class="decision">${btn('singleRun', '', 'primary')}${btn('copyComparison', 'Copy link', 'plain')}</div>
+    <input id="copyFallback" aria-label="Comparison link" readonly hidden>`;
+  $('firstBack').oninput = $('bankAt').oninput = renderComparison;
+  renderComparison();
+}
+function explainTiming({ first, second, bankAt, difference }) {
+  const before = first.checks.at(-2);
+  const after = first.checks.at(-1);
+  const later = second.checks.at(-1);
+  if (!before)
+    return `The store already had my order when I got back at ${first.back}s. My agent got the order number on its first try both times.`;
+  if (before.received >= bankAt)
+    return `My agent checked at ${atTime(before.asked)}. By the time “processing” came back at ${atTime(before.received)}, the store already had my order. Coming back later moved that check to ${atTime(later.asked)}, after the bank update.`;
+  if (difference < 0)
+    return `The check at ${atTime(before.asked)} came too early. My agent waited until ${atTime(after.asked)} to ask again. In the second run that same check landed at ${atTime(later.asked)}, just in time to get my order number.`;
+  return `My agent needed ${first.checks.length} checks both times. It found my order at ${atTime(after.asked)} in the first run and ${atTime(later.asked)} in the second.`;
+}
+function renderComparison() {
+  const back = +$('firstBack').value;
+  const bank = +$('bankAt').value;
+  comparison = CheckoutRun.compare({ back, bank, member: lab.member });
+  const { first, second, bankAt, difference } = comparison;
+  run = first.run;
+  $('firstBackOut').value = back + 's and ' + (back + 1) + 's';
+  $('bankAtOut').value = bank + 's';
+  for (const control of [$('firstBack'), $('bankAt')])
+    control.style.setProperty('--filled', (100 * control.value) / control.max + '%');
+  $('firstBack').setAttribute('aria-valuetext', back + ' seconds and ' + (back + 1) + ' seconds');
+  $('bankMark').textContent = 'Bank at ' + bank + 's';
+  const end = Math.max(first.answer, second.answer);
+  const position = (ms) => (ms / end) * 100 + '%';
+  $('tracks').innerHTML = ['first', 'second'].map((which) => {
+    const { back, checks, answer } = comparison[which];
+    const dots = checks.map((c) => `<i style="left:${position(c.asked)}"></i>`).join('');
+    return `<div class="timingRow">
+      <div class="row"><b>Back at ${back}s</b><strong>Confirmed at ${atTime(answer)}</strong></div>
+      <div class="ruler" aria-hidden="true" style="--bank:${position(bankAt)};--answer:${position(answer)}">${dots}<i class="finish"></i></div>
+      <div class="row"><small>Checks at ${checks.map((c) => atTime(c.asked)).join(', ')}</small>
+      <button class="plain" data-do="compareTrace" data-which="${which}" aria-label="Trace for the ${back}s return">Trace</button></div>
+    </div>`;
+  }).join('');
+  $('verdict').textContent = 'I got my answer ' + atTime(Math.abs(difference)) +
+    (difference < 0 ? ' sooner' : ' later');
+  $('why').textContent = explainTiming(comparison);
+  document.querySelector('[data-do=singleRun]').textContent = 'Jump to ' + atTime(inspectTime(first));
+  document.querySelector('[data-do=copyComparison]').textContent = 'Copy link';
+  $('copyFallback').hidden = true;
+  $('announce').textContent = $('verdict').textContent + '. ' + $('why').textContent;
+}
+// Freeze on the last pending reply, or the first request if it succeeded immediately.
+const inspectTime = (result) => result.checks.at(-2)?.received ?? result.checks[0].asked;
+
+async function copyComparison(button) {
+  const settings = new URLSearchParams({
+    case: 'compare',
+    back: comparison.first.back,
+    bank: comparison.bankAt / 1000,
+  });
+  if (lab.member) settings.set('member', '1');
+  const url = 'https://checkout.davidbolton.dev/?' + settings;
+  const current = comparison;
+  try {
+    await navigator.clipboard.writeText(url);
+    if (current === comparison) button.textContent = 'Link copied';
+  } catch {
+    if (current !== comparison || mode !== 'compare') return;
+    const field = $('copyFallback');
+    field.value = url;
+    field.hidden = false;
+    field.select();
+  }
+}
 function laboratory(fault = lab.fault) {
   layout('lab');
   lab.fault = fault;
@@ -651,7 +739,8 @@ function laboratory(fault = lab.fault) {
     ${slider('bankTime', 'Bank tells the store', lab.bank, 12)}
     <label class="member"><input type="checkbox" id="member" ${lab.member ? 'checked' : ''}>Check out with my store account</label>
     </div></div>
-    <div class="labControls">${btn('run', '', 'primary')}${btn('event', 'Next event', 'outline')}${btn('rewind', icon('reset') + 'Reset', 'plain')}</div>`;
+    <div class="labControls">${btn('run', '', 'primary')}${btn('event', 'Next event', 'outline')}${btn('rewind', icon('reset') + 'Reset', 'plain')}</div>
+    ${fault === 'none' ? btn('compare', 'What if I come back a second later?', 'plain compareLink') : ''}`;
   $('stage').innerHTML =
     `<div class="monitor"><div class="ledgerTop"><b>${icon('clock')} Checkout C-014</b><span id="liveTime"></span></div>
     <div id="livePath"></div>
@@ -846,21 +935,24 @@ function about() {
     <h3>Didn’t I already approve this?</h3>
     <p>I already reviewed the total and agreed to buy the socks in the UCP checkout. I wouldn’t ask for a second approval through Poppy Operations. I still have to verify the payment with my bank.</p>
     <h3>When does my agent find out?</h3>
-    <p>Set chat to two seconds and the bank to three in the timing lab. Use <b>Next event</b> to stop when the store has my order but my agent still thinks it’s processing.</p>
+    <p>In the timing lab I can come back to chat a second later and get my answer sooner. My agent waits one second after a pending reply, then two, then four between checks. If one just misses the bank update it can be a while before I hear back.</p>
+    <p><a href="?case=compare">Compare the two runs</a> and jump to the reply that came back at 6.05 seconds.</p>
     ${sources}<p class="note">Cedar &amp; Pine is fictional. I picked the timing for this demo and simulated the checkout and bank messages in your browser.</p><p class="signature"><a href="https://davidbolton.dev/" target="_blank" rel="noopener">David Bolton</a></p>`,
   );
 }
-function trace() {
-  const r = mode === 'home' ? new CheckoutRun() : run;
+function trace(selected = run) {
+  const r = mode === 'home' ? new CheckoutRun() : selected;
   if (mode === 'home') r.advance(2350);
   const caption =
     mode === 'home'
       ? 'Example · First status check'
       : mode === 'tour' || mode === 'quick'
         ? stageNames[step]
-        : mode === 'lab'
-          ? 'Timing lab'
-          : 'Sandbox';
+        : mode === 'compare'
+          ? 'Back in chat at ' + r.cfg.back + 's · Bank at ' + r.cfg.bank + 's'
+          : mode === 'lab'
+            ? 'Timing lab'
+            : 'Sandbox';
   const entries = r.log
     .slice()
     .reverse()
@@ -977,6 +1069,26 @@ function doAction(action, b) {
       laboratory('none');
       focusButton('lab');
       break;
+    case 'compare':
+      compareTiming(Math.min(7, lab.back), lab.bank);
+      $('firstBack').focus({ preventScroll: true });
+      break;
+    case 'compareTrace':
+      trace(comparison[b.dataset.which].run);
+      break;
+    case 'copyComparison':
+      copyComparison(b);
+      break;
+    case 'singleRun':
+      lab.back = comparison.first.back;
+      lab.bank = comparison.bankAt / 1000;
+      laboratory('none');
+      labStarted = true;
+      run.advance(inspectTime(comparison.first));
+      updateLab();
+      labControls();
+      focusButton('event');
+      break;
     case 'fault':
       laboratory(b.dataset.fault);
       document.querySelector('[data-fault="' + lab.fault + '"]').focus({ preventScroll: true });
@@ -1022,7 +1134,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // The README links straight to reproducible cases. Only accept known scenario names.
-const requestedCase = new URLSearchParams(location.search).get('case');
+const query = new URLSearchParams(location.search);
+const requestedCase = query.get('case');
+const setting = (key, max, fallback) => {
+  const value = query.get(key);
+  return /^\d{1,2}$/.test(value) && Number(value) <= max ? Number(value) : fallback;
+};
 if (requestedCase === 'try-again') quickChoice();
-else if (tests.some(([key]) => key === requestedCase)) laboratory(requestedCase);
+else if (requestedCase === 'compare') {
+  lab.member = query.get('member') === '1';
+  compareTiming(setting('back', 7, 2), setting('bank', 12, 6));
+} else if (tests.some(([key]) => key === requestedCase)) laboratory(requestedCase);
 else home();

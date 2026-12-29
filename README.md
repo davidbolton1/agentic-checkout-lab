@@ -2,7 +2,7 @@
 
 I asked my shopping agent to buy one pair for $24. I verified the payment and got back to the chat before the store heard from my bank. My order still says “processing” so I type “Can you try again?”
 
-[**Try both answers**](https://checkout.davidbolton.dev/?case=try-again) · [Full walkthrough (1:12)](https://checkout.davidbolton.dev/) · [Timing lab](https://checkout.davidbolton.dev/?case=none)
+[**Try both answers**](https://checkout.davidbolton.dev/?case=try-again) · [Full walkthrough (1:12)](https://checkout.davidbolton.dev/) · [Compare two runs](https://checkout.davidbolton.dev/?case=compare)
 
 [![Try the simulated checkout. Should my shopping agent check my $24 order or buy another pair?](dist/preview.jpg)](https://checkout.davidbolton.dev/?case=try-again)
 
@@ -16,6 +16,16 @@ If I approve another pair and you check the store at 4.3 seconds, you’ll see e
 | 6 seconds | The original pair | `C-014` | `CP-8472` |
 
 Open **Protocol trace** on the $48 receipt and look for **Second purchase approved**. Close the trace and pick **Choose again**, then **Check my order**. My agent looks up `C-014` again and I get the one pair I asked for.
+
+## I got back later and got my answer sooner
+
+[Try this one with the bank at 6 seconds.](https://checkout.davidbolton.dev/?case=compare&back=2&bank=6) If I get back to chat at 2 seconds my agent confirms the order at 10.4. If I get back at 3 it confirms at 7.05.
+
+Pick **Jump to 6.05s**. The store has my order but my agent just got a reply that says “processing.” It asked at 5.7 seconds and the bank update came in while the reply was on its way. My agent waits another four seconds before it checks again.
+
+Move the bank back to [5 seconds](https://checkout.davidbolton.dev/?case=compare&back=2&bank=5) and the result flips. **Copy link** saves the timing in the URL so somebody else can replay exactly what you saw.
+
+I set the reply time to 350 milliseconds and the waits between checks to 1, 2 and then 4 seconds. With those settings, coming back a second later gets me an earlier answer in [28 of the 104 comparisons](test/checkout.test.js). That result depends on how often the agent checks.
 
 ## Lost replies and late webhooks
 
@@ -50,7 +60,7 @@ sequenceDiagram
     Agent-->>Me: One pair for $24
 ```
 
-In **Timing lab**, set chat to 2 seconds and the bank to 3. On a phone, tap **Edit** first. Use **Next event** until the store shows one order. What does the agent say at that point? Open **Protocol trace** to see the last reply it got.
+In the [timing lab](https://checkout.davidbolton.dev/?case=none), set chat to 2 seconds and the bank to 3. On a phone, tap **Edit** first. Use **Next event** until the store shows one order. What does the agent say at that point? Open **Protocol trace** to see the last reply it got.
 
 ## Run it locally
 

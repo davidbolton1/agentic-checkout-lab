@@ -2421,3 +2421,223 @@ footer .repo:hover {
     margin-top: 12px;
   }
 }
+
+/* Two runs on one clock. Marks use the exact request and response times. */
+.compareLink {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.compare #path {
+  display: none;
+}
+.compare h1 {
+  font-size: clamp(2.55rem, 4.45vw, 3.8rem);
+  margin: 14px 0 18px;
+}
+.compare .intro {
+  font-size: clamp(1rem, 1.35vw, 1.12rem);
+  line-height: 1.48;
+}
+.compareSettings {
+  margin-top: 21px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0 8px;
+}
+.compare .decision {
+  gap: 25px;
+}
+#copyFallback {
+  width: 100%;
+  margin-top: 12px;
+}
+.compare #stage {
+  padding: 6%;
+}
+.slip {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  background: #fffef8;
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #012f2850;
+  overflow: hidden;
+  pointer-events: auto;
+}
+#bankMark {
+  color: #f8d696;
+  font: 600 0.93rem var(--mono);
+}
+.timingRow {
+  padding: 23px 23px 9px;
+  border-bottom: 1px solid var(--line);
+}
+.timingRow .row {
+  gap: 10px;
+}
+.timingRow strong {
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+}
+.timingRow small,
+.legend {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.timingRow button {
+  font-size: 0.88rem;
+  min-width: 44px;
+}
+.ruler {
+  position: relative;
+  margin: 24px 8px 12px;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #89a598 var(--answer), #e0e6df var(--answer));
+}
+.ruler:before,
+.legend span:nth-child(2):before {
+  content: '';
+  border-left: 2px dashed var(--orange);
+  position: absolute;
+  inset: -15px auto -15px var(--bank);
+}
+.ruler i,
+.legend span:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 11px;
+  height: 11px;
+  background: #fffef8;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+.ruler .finish,
+.legend span:last-child:before {
+  left: var(--answer);
+  background: var(--ink);
+  width: 14px;
+  height: 11px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.ruler .finish {
+  top: -11px;
+}
+.legend {
+  display: flex;
+  justify-content: space-between;
+  background: #f1f5ed;
+  gap: 5px;
+  padding: 17px 23px;
+  font-size: 0.81rem;
+}
+.legend span {
+  position: relative;
+  padding-left: 20px;
+}
+.legend span:before,
+.legend span:last-child:before {
+  left: 6px;
+}
+.legend span:nth-child(2):before {
+  inset: 50% auto auto 8px;
+  height: 17px;
+  width: 0;
+  border-radius: 0;
+  border-width: 0 0 0 2px;
+  background: none;
+}
+@media (max-width: 1000px) {
+  .compare #stage {
+    padding: 4%;
+  }
+  .timingRow {
+    padding: 16px 14px 4px;
+  }
+  .timingRow strong, .timingRow b {
+    font-size: 0.89rem;
+  }
+  .timingRow small {
+    font-size: 0.78rem;
+  }
+  .legend {
+    font-size: 0.74rem;
+    padding: 14px 11px;
+  }
+}
+@media (max-width: 760px) {
+  .compare {
+    gap: 17px;
+  }
+  .compare #stage {
+    padding: 12px;
+  }
+  .compare #poster {
+    min-height: 0;
+  }
+  .compare .ledgerTop {
+    padding: 10px 14px;
+  }
+  #bankMark {
+    font-size: 0.81rem;
+  }
+  .compare h1 {
+    font-size: clamp(1.82rem, 8.2vw, 2.52rem);
+    margin: 7px 0 9px;
+  }
+  .compare .intro {
+    font-size: 0.96rem;
+    line-height: 1.4;
+  }
+  .compareSettings {
+    margin-top: 12px;
+    padding: 10px 0 2px;
+  }
+  .compareSettings .setting + .setting {
+    margin-top: 0;
+  }
+  .compare .decision {
+    margin-top: 12px;
+    gap: 16px;
+  }
+  .compare .decision button {
+    flex: 1;
+  }
+  .timingRow {
+    padding-top: 12px;
+    padding-bottom: 0;
+  }
+  .ruler {
+    margin: 21px 6px 3px;
+  }
+  .ruler:before {
+    top: -11px;
+    bottom: -11px;
+  }
+  .legend {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 365px), (min-width: 761px) and (max-width: 840px) {
+  .legend {
+    font-size: 0.68rem;
+    padding-inline: 7px;
+  }
+  .legend span {
+    padding-left: 17px;
+  }
+  .timingRow strong, .timingRow b, .compare .ledgerTop {
+    font-size: 0.8rem;
+  }
+  .compare #stage {
+    padding-inline: 8px;
+  }
+  .timingRow {
+    padding-inline: 10px;
+  }
+}

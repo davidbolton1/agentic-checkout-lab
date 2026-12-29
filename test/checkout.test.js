@@ -223,3 +223,64 @@ test('one approved purchase produces one order across 1,170 timing lab runs', ()
     }
   }
 });
+
+test('the 5.7s read is already stale when its reply arrives at 6.05s', () => {
+  const { first, second, difference } = Run.compare();
+  assert.deepEqual(first.checks.at(-2), {
+    asked: 5700,
+    received: 6050,
+    status: 'complete_in_progress',
+  });
+  assert.equal(first.answer, 10400);
+  assert.equal(second.answer, 7050);
+  assert.equal(difference, -3350);
+  const replay = new Run({ back: 2, bank: 6 });
+  replay.advance(6050);
+  assert.equal(replay.orders[0].order, 'CP-8472');
+  assert.equal(status(replay), 'complete_in_progress');
+  assert.match(replay.last.note, /5\.7s/);
+  replay.next();
+  assert.equal(replay.now, 10050);
+  assert.equal(replay.last.name, 'Get Checkout');
+  assert.equal(Run.compare({ bank: 5 }).difference, 1000);
+});
+
+test('all 104 timing comparisons reproduce their traces for both account modes', () => {
+  for (const member of [false, true]) {
+    let sooner = 0;
+    for (let back = 0; back < 8; back++) {
+      for (let bank = 0; bank <= 12; bank++) {
+        const { first, second, bankAt, difference } = Run.compare({ back, bank, member });
+        assert.equal(second.back, first.back + 1);
+        assert.equal(difference, second.answer - first.answer);
+        if (difference < 0) sooner++;
+        for (const scenario of [first, second]) {
+          const { checks, answer, run } = scenario;
+          assert.equal(run.cfg.member, member);
+          assert.equal(run.cfg.bank, bank);
+          assert.equal(run.orders.length, 1);
+          assert.equal(run.keys.size, 1);
+          assert.equal(run.agent.get(ID).order.id, 'CP-8472');
+          assert.equal(checks[0].asked, scenario.back * 1000);
+          assert.equal(checks.at(-1).received, answer);
+          assert.equal(checks.at(-1).status, 'completed');
+          assert.ok(checks.at(-1).asked >= bankAt);
+          for (const [i, check] of checks.entries()) {
+            assert.equal(check.received - check.asked, 350);
+            assert.equal(check.status, check.asked < bankAt ? 'complete_in_progress' : 'completed');
+            if (i) {
+              const delay = check.asked - checks[i - 1].received;
+              assert.equal(delay, Math.min(4000, 1000 * 2 ** (i - 1)));
+            }
+          }
+          const baseline = new Run({ back: scenario.back, bank, member });
+          baseline.advance(checks.at(-2)?.received ?? checks[0].asked);
+          assert.ok(baseline.queue.length);
+          settle(baseline);
+          assert.deepEqual(baseline.log, run.log);
+        }
+      }
+    }
+    assert.equal(sooner, 28);
+  }
+});

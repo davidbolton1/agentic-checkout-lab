@@ -290,6 +290,29 @@ class CheckoutRun {
     this.recovered = this.submit('C-014', 'demo-014');
     return this.recovered;
   }
+  // Replay one checkout twice, changing only the time the shopper returns to chat.
+  static compare({ back = 2, bank = 6, member = false } = {}) {
+    const replay = (arrival) => {
+      const run = new CheckoutRun({ back: arrival, bank, member });
+      while (run.queue.length) run.next();
+      const reads = run.log.filter((e) => e.name === 'Get Checkout');
+      const replies = run.log.filter((e) => e.name === 'Checkout response');
+      const confirmed = replies.find((e) => e.output.order);
+      return {
+        run,
+        back: arrival,
+        checks: reads.map((request, i) => ({
+          asked: request.ms,
+          received: replies[i].ms,
+          status: replies[i].output.status,
+        })),
+        answer: confirmed.ms,
+      };
+    };
+    const first = replay(back);
+    const second = replay(back + 1);
+    return { first, second, bankAt: bank * 1000, difference: second.answer - first.answer };
+  }
   read(id = 'C-014') {
     if (this.pending || this.now >= this.expiry) return false;
     this.queue = this.queue.filter((e) => e.label !== 'poll');
@@ -298,6 +321,7 @@ class CheckoutRun {
     const drop =
       (this.cfg.fault === 'read' && i === 1) || (this.cfg.fault === 'submit' && i > 0 && i <= 2);
     const snapshot = this.view(this.store.get(id));
+    const requestedAt = this.now;
     this.send(
       'agent',
       'store',
@@ -328,8 +352,10 @@ class CheckoutRun {
           'Checkout response',
           {
             completed: 'The store returned an order number so my agent can confirm the purchase.',
-            complete_in_progress:
-              'Cedar & Pine is still processing it and hasn’t asked me to do anything else.',
+            complete_in_progress: this.store.get(id).order
+              ? 'This reply reflects the check at +' + requestedAt / 1000 +
+                's. The store got the bank update while the reply was on its way.'
+              : 'Cedar & Pine was still processing it when my agent checked.',
             requires_escalation: 'I still need to finish verification on the store’s page.',
             canceled: 'The store says this checkout is closed.',
           }[snapshot.status],
