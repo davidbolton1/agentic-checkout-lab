@@ -21,7 +21,9 @@ Open **Protocol trace** on the $48 receipt and look for **Second purchase approv
 
 In the walkthrough I ask my agent to check again at 3 seconds. It waits four seconds, looks up `C-014` and gets my order number at 7.35. What if I hadn’t asked?
 
-Pick **Compare timing** on either receipt. [With the bank at 6 seconds](https://checkout.davidbolton.dev/?case=compare&back=2&bank=6), my agent checks on its own. If I get back to chat at 2 seconds it confirms the order at 10.4. If I get back at 3 it confirms at 7.05.
+Pick **Compare timing** on either receipt. Even if I spent $48, I’m only checking on the first $24 order here. **Back to my receipt** takes me back to the choice I made.
+
+[With the bank at 6 seconds](https://checkout.davidbolton.dev/?case=compare&back=2&bank=6), my agent checks on its own. If I get back to chat at 2 seconds it confirms the order at 10.4. If I get back at 3 it confirms at 7.05.
 
 Pick **Jump to 6.05s**. The store has my order but my agent just got a reply that says “processing.” It asked at 5.7 seconds and the bank update came in while the reply was on its way. My agent waits another four seconds before it checks again.
 

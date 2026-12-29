@@ -14,6 +14,7 @@ const strokes = {
   bank: '<path d="m2 8 10-6 10 6H2Zm1 13h18M5 11v7m4.7-7v7m4.6-7v7m4.7-7v7"/>',
   shield: '<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5"/>',
   reset: '<path d="M3 4v6h6M3.5 10a9 9 0 1 1 .4 6"/>',
+  left: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   x: '<path d="m6 6 12 12M6 18 18 6"/>',
   check: '<path d="m4 12 5 5L20 6"/>',
   clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',
@@ -193,18 +194,38 @@ let mode = 'home',
 const defaultLab = () => ({ bank: 6, back: 2, fault: 'none', member: false });
 let lab = defaultLab();
 const sandboxNames = ['processing', 'confirmed', 'action', 'canceled', 'timeout'];
-// Keep shareable settings in the address bar. Never replay a purchase from a URL.
-function syncRoute(settings = {}) {
-  if (location.protocol === 'file:') return;
+// Share the scenario and timings. Keep the shopper's choice out of the URL.
+function syncRoute(settings = {}, state = null) {
+  if (location.protocol === 'file:') {
+    if (state || history.state) history.replaceState(state, '');
+    return;
+  }
   const url = new URL(location.href);
   for (const key of ['case', 'back', 'bank', 'member', 'scenario']) url.searchParams.delete(key);
   for (const [key, value] of Object.entries(settings)) url.searchParams.set(key, value);
-  if (url.href !== location.href) history.replaceState(history.state, '', url);
+  if (url.href !== location.href || state || history.state) history.replaceState(state, '', url);
 }
 function timingSettings(fault, back, bank) {
   const settings = { case: fault, back, bank };
   if (lab.member) settings.member = 1;
   return settings;
+}
+function enterTiming() {
+  const receipt = history.state?.receipt;
+  if (!receipt) return;
+  lab = defaultLab();
+  history.pushState({ fromReceipt: receipt }, '');
+}
+function syncTiming(fault, back, bank) {
+  const settings = timingSettings(fault, back, bank);
+  const fromReceipt = history.state?.fromReceipt;
+  // Sliders and individual events stay in the same entry, one Back away from the receipt.
+  syncRoute(settings, fromReceipt ? { fromReceipt, settings } : null);
+}
+function receiptReturn() {
+  return history.state?.fromReceipt
+    ? btn('backToReceipt', icon('left') + 'Back to my receipt', 'plain receiptReturn')
+    : '';
 }
 let previousEvent = null,
   latestChoice = -1,
@@ -340,7 +361,7 @@ function sceneData(n) {
     case 0:
       return [
         'I only need one pair',
-        'I’m checking out as a guest. My agent still sends a Poppy session header so Cedar & Pine can group the calls.',
+        'I’m checking out as a guest. How does Cedar & Pine know these requests go together? My agent sends the same Poppy session ID each time.',
         chat(
           'Can you find me a pair of merino hiking socks for under $30? I wear a medium.',
           'How about these? They’re $24 and shipping’s free.',
@@ -433,9 +454,9 @@ function focusReceipt() {
 // A direct link to the same decision and receipt as the full walkthrough.
 function quickChoice(choice = null) {
   layout('quick');
-  syncRoute({ case: 'try-again' });
   branch = choice;
   step = choice ? 7 : 5;
+  syncRoute({ case: 'try-again' }, choice ? { receipt: { mode, branch } } : null);
   buildTour(step);
   $('demo').classList.toggle('active', Boolean(choice));
   $('demo').classList.toggle('finished', Boolean(choice));
@@ -452,10 +473,9 @@ function quickChoice(choice = null) {
   transfer(run.last);
   $('announce').textContent = title + ' ' + body;
 }
-function tour(auto) {
+function tour(auto, receiptChoice = null) {
   layout('tour');
-  syncRoute();
-  branch = null;
+  branch = receiptChoice;
   $('player').innerHTML =
     '<div class="segments" role="group" aria-label="Walkthrough chapters">' +
     stageNames
@@ -470,17 +490,19 @@ function tour(auto) {
     btn('next', 'Next', 'outline') +
     '<span class="prompt">Choose above</span>' +
     '</div>';
-  showStep(0, auto);
-  focusButton(auto ? 'toggle' : 'next');
+  showStep(receiptChoice ? 7 : 0, auto);
+  if (!receiptChoice) focusButton(auto ? 'toggle' : 'next');
 }
 let resumeBranch = false;
 function showStep(n, auto = false) {
   pause();
-  const fromReceipt = step === 7;
+  const fromReceipt = step === 7 && n !== 7;
   step = n;
   elapsed = 0;
   if (n <= 5) branch = null;
   if (n === 5) resumeBranch = auto;
+  if (n === 7 || fromReceipt || n === 0)
+    syncRoute({}, n === 7 ? { receipt: { mode, branch } } : null);
   $('demo').classList.toggle('finished', n === 7);
   buildTour(n);
   if (n === 6 && !auto) run.advance(8300);
@@ -701,12 +723,19 @@ const retryExplanation =
   'In the walkthrough I ask my agent to check again at 3s. It waits four seconds and gets my order number at 7.35s. In the lab it checks on its own. With chat at 2s and the bank at 6s, the check at 5.7s just misses the update. The next check starts at 10.05s and confirms my order at 10.4s.';
 function compareTiming(back, bank) {
   layout('compare');
+  const choice = history.state?.fromReceipt?.branch;
+  const question =
+    choice === 'buy'
+      ? 'I paid $48 for two pairs. What if I’d checked on that first $24 order a second later?'
+      : choice === 'safe'
+        ? 'What if I’d checked on my $24 order a second later?'
+        : 'I came back to chat a second later';
   $('stage').innerHTML = `<div class="slip">
-    <div class="ledgerTop"><b>${icon('clock')} Same order · $24</b><span id="bankMark"></span></div>
+    <div class="ledgerTop"><b>${icon('clock')} ${choice === 'buy' ? 'First order' : 'Same order'} · $24</b><span id="bankMark"></span></div>
     <div id="tracks"></div>
     <div class="legend"><span>Agent checks</span><span>Bank update</span><span>Confirmed</span></div>
   </div>`;
-  $('story').innerHTML = `<div class="eyebrow">I came back to chat a second later</div>
+  $('story').innerHTML = `${receiptReturn()}<div class="eyebrow">${question}</div>
     <h1 id="verdict"></h1><p class="intro" id="why"></p>
     <div class="compareSettings">
       ${slider('firstBack', 'Back in chat', back, 7)}
@@ -717,6 +746,7 @@ function compareTiming(back, bank) {
     <details class="scheduleNote"><summary>Why 7.35s in the walkthrough?</summary><p>${retryExplanation}</p></details>`;
   $('firstBack').oninput = $('bankAt').oninput = renderComparison;
   renderComparison();
+  if (choice) $('announce').textContent = question + ' ' + $('announce').textContent;
 }
 function explainTiming({ first, second, bankAt, difference }) {
   const before = first.checks.at(-2);
@@ -733,7 +763,7 @@ function explainTiming({ first, second, bankAt, difference }) {
 function renderComparison() {
   const back = +$('firstBack').value;
   const bank = +$('bankAt').value;
-  syncRoute(timingSettings('compare', back, bank));
+  syncTiming('compare', back, bank);
   comparison = CheckoutRun.compare({ back, bank, member: lab.member });
   const { first, second, bankAt, difference } = comparison;
   run = first.run;
@@ -789,7 +819,7 @@ function laboratory(fault = 'none') {
   labStarted = false;
   const lost = fault === 'submit';
   $('story').innerHTML =
-    `<div class="eyebrow">Checkout C-014</div><h1>${lost ? 'Did the store get it?' : 'Race the webhook'}</h1>
+    `${receiptReturn()}<div class="eyebrow">Checkout C-014</div><h1>${lost ? 'Did the store get it?' : 'Race the webhook'}</h1>
     <div class="options" role="group" aria-label="Failure scenarios">${tests.map(([f, name]) => `<button data-do="fault" data-fault="${f}" aria-pressed="${f === fault}">${name}</button>`).join('')}</div>
     <p class="labcopy">${tests.find((t) => t[0] === fault)[2]}</p>
     <button id="editSettings" data-do="editSettings" aria-haspopup="dialog"></button>
@@ -829,7 +859,7 @@ function editSettings() {
 }
 function resetLab() {
   pause();
-  syncRoute(timingSettings(lab.fault, lab.back, lab.bank));
+  syncTiming(lab.fault, lab.back, lab.bank);
   const compare = document.querySelector('[data-do=compare]');
   if (compare)
     compare.textContent = lab.back === 8 ? 'Compare 7s and 8s' : 'What if I come back a second later?';
@@ -1135,13 +1165,17 @@ function doAction(action, b) {
       );
       break;
     case 'lab':
+      enterTiming();
       laboratory('none');
       focusButton('lab');
       break;
     case 'receiptTiming':
-      lab = defaultLab();
+      enterTiming();
       compareTiming(lab.back, lab.bank);
       $('firstBack').focus({ preventScroll: true });
+      break;
+    case 'backToReceipt':
+      history.back();
       break;
     case 'compare':
       compareTiming(Math.min(7, lab.back), lab.bank);
@@ -1207,20 +1241,39 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && mode === 'sandbox' && run.queue.length && !sheet.open) play();
 });
 
-// The README links straight to reproducible cases. Only accept known scenario names.
-const query = new URLSearchParams(location.search);
-const requestedCase = query.get('case');
-const setting = (key, max, fallback) => {
-  const value = query.get(key);
-  return /^\d{1,2}$/.test(value) && Number(value) <= max ? Number(value) : fallback;
-};
-if (requestedCase === 'try-again') quickChoice();
-else if (requestedCase === 'sandbox') {
-  sandbox(Math.max(0, sandboxNames.indexOf(query.get('scenario'))));
-} else if (requestedCase === 'compare' || tests.some(([key]) => key === requestedCase)) {
-  lab.member = query.get('member') === '1';
-  lab.bank = setting('bank', 12, lab.bank);
-  lab.back = setting('back', requestedCase === 'compare' ? 7 : 8, lab.back);
-  if (requestedCase === 'compare') compareTiming(lab.back, lab.bank);
-  else laboratory(requestedCase);
-} else home();
+// Back and Forward restore the same view as a reload. Rebuild the simulated trace
+// from the saved choice, never from an order or a purchase action in a shared URL.
+function openRoute() {
+  if (sheet.open) {
+    sheet.close();
+    // Don't move the mobile timing controls back into a lab we're leaving.
+    $('sheetBody').replaceChildren();
+  }
+  const { receipt, settings } = history.state || {};
+  if (receipt && ['safe', 'buy'].includes(receipt.branch)) {
+    if (receipt.mode === 'quick') {
+      quickChoice(receipt.branch);
+      focusReceipt();
+    } else tour(false, receipt.branch);
+    return;
+  }
+  const query = new URLSearchParams(settings || location.search);
+  const requestedCase = query.get('case');
+  const setting = (key, max, fallback) => {
+    const value = query.get(key);
+    return /^\d{1,2}$/.test(value) && Number(value) <= max ? Number(value) : fallback;
+  };
+  if (requestedCase === 'try-again') quickChoice();
+  else if (requestedCase === 'sandbox') {
+    sandbox(Math.max(0, sandboxNames.indexOf(query.get('scenario'))));
+  } else if (requestedCase === 'compare' || tests.some(([key]) => key === requestedCase)) {
+    lab = defaultLab();
+    lab.member = query.get('member') === '1';
+    lab.bank = setting('bank', 12, lab.bank);
+    lab.back = setting('back', requestedCase === 'compare' ? 7 : 8, lab.back);
+    if (requestedCase === 'compare') compareTiming(lab.back, lab.bank);
+    else laboratory(requestedCase);
+  } else home();
+}
+window.addEventListener('popstate', openRoute);
+openRoute();

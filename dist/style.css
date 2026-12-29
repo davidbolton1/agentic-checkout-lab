@@ -1738,6 +1738,10 @@ pre {
   cursor: pointer;
   background: transparent;
 }
+.setting input:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
 .setting input::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 8px;
@@ -2406,6 +2410,20 @@ footer .repo:hover {
 .compare #path {
   display: none;
 }
+.receiptReturn {
+  margin: 0 0 8px;
+  gap: 6px;
+  font-size: 0.91rem;
+}
+.receiptReturn svg {
+  width: 17px;
+  height: 17px;
+}
+.compare .receiptReturn + .eyebrow {
+  max-width: 48ch;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
 .compare h1 {
   font-size: clamp(2.55rem, 4.45vw, 3.8rem);
   margin: 14px 0 18px;
@@ -2549,6 +2567,9 @@ footer .repo:hover {
 @media (max-width: 760px) {
   .compare {
     gap: 17px;
+  }
+  .receiptReturn {
+    margin: -8px 0 3px;
   }
   .compare #stage {
     padding: 12px;
