@@ -288,7 +288,7 @@ function home() {
   step = 0;
   run = null;
   $('story').innerHTML =
-    `<div class="eyebrow">Checkout with Poppy and UCP</div><h1>Did my order<br>go through?</h1><p class="intro">I verified my payment and got back to the chat before the store heard from my bank. So how many pairs of socks am I about to get?</p><div class="actions">${btn('start', icon('play') + 'Play demo <small>' + total + '</small>', 'primary')}${btn('manual', 'Step by step', 'plain')}</div>`;
+    `<div class="eyebrow">Checkout with Poppy and UCP</div><h1>Did my order<br>go through?</h1><p class="intro">I verified my payment and got back to the chat before the store heard from my bank. So how many pairs of socks am I about to get?</p><div class="actions">${btn('start', icon('play') + 'Play demo <small>' + total + '</small>', 'primary')}${btn('manual', 'Step by step', 'plain')}</div><p class="protocols">Poppy is the Personal Agent Protocol my agent uses for its session and UCP is the Universal Commerce Protocol it uses for checkout.</p>`;
   transfer({ from: 'store', to: 'agent', name: 'Order status' });
 }
 function buildTour(n) {
